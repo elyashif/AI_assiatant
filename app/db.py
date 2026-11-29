@@ -33,6 +33,17 @@ TABLES = [
         updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     )
     """,
+    # יומן הפעולות שהבוט ביצע בפועל
+    """
+    CREATE TABLE IF NOT EXISTS bot_actions (
+        id          SERIAL PRIMARY KEY,
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        tool        TEXT NOT NULL,
+        args        JSONB,
+        result      TEXT,
+        session_id  TEXT
+    )
+    """,
 ]
 
 
