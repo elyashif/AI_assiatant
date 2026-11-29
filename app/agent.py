@@ -17,7 +17,8 @@ from app.config import GEMINI_API_KEY, GEMINI_MODEL, TIMEZONE
 from app.memory import load_history, save_history
 
 # 1. הכלים של הבוט
-from app.tools.calendar_tool import create_calendar_event
+from app.tools.calendar_tool import create_calendar_event, list_calendar_events
+from app.audit import record_action, get_recent_bot_actions
 from app.tools.gmail_tool import send_email
 from app.tools.arbox_tools import get_crossfit_schedule, book_crossfit_class
 from app.tools.shopping_tool import add_to_shopping_list, get_pending_shopping_items
@@ -25,6 +26,8 @@ from app.tools.web_tool import search_web, read_url
 
 TOOL_FUNCTIONS: List[Callable] = [
     create_calendar_event,
+    list_calendar_events,
+    get_recent_bot_actions,
     send_email,
     get_crossfit_schedule,
     book_crossfit_class,
@@ -46,9 +49,15 @@ SYSTEM_PROMPT = (
     "date and time in Israel. Always use the most recent one; never assume a date from earlier messages. "
     "All times are in the Asia/Jerusalem timezone. "
     "When a user asks to schedule something for 'tomorrow' or 'next week', calculate the exact date based on today's date. "
-    "Use the 'create_calendar_event' tool to schedule events. "
+    "HONESTY RULES (most important): Never invent events, meetings, emails, bookings, items or tool results. "
+    "Only state facts that came from a tool result or from the user in this conversation. "
+    "If you cannot find or do something, say so plainly. Never claim an action succeeded unless the tool returned success. "
+    "Use the 'create_calendar_event' tool to schedule events, and only when the user clearly asked for it in their latest message; "
+    "never re-create events from earlier in the conversation. "
+    "Use 'list_calendar_events' to answer questions about the calendar and to check for conflicts before scheduling. "
+    "Use 'get_recent_bot_actions' to answer questions about what you (the bot) did, e.g. which events you added. "
+    "Events are created in the user's primary Google Calendar. "
     "Use the 'send_email' tool to send emails or reminders when requested. "
-    "Do not attempt to search the calendar or check for conflicts. "
 
     "The user may send images (for example an invitation, a flyer, a screenshot or a receipt). "
     "Read them carefully, including Hebrew text. If the user asks to add what is in the image to the calendar, "
@@ -119,7 +128,7 @@ def process_message(user_text: str, session_id: str = "default", media_data: byt
     conversation = history + [types.Content(role="user", parts=parts)]
 
     try:
-        reply = _run_tool_loop(conversation)
+        reply = _run_tool_loop(conversation, session_id)
     except Exception as e:
         print(f"[agent] error: {e!r}")
         # לא שומרים היסטוריה חלקית, כדי שהשיחה הבאה לא תתחיל במצב שבור
@@ -129,7 +138,7 @@ def process_message(user_text: str, session_id: str = "default", media_data: byt
     return reply
 
 
-def _run_tool_loop(conversation: List[types.Content]) -> str:
+def _run_tool_loop(conversation: List[types.Content], session_id: str = None) -> str:
     """שולח ל-Gemini, מריץ את הכלים שביקש, ומחזיר את התשובה הסופית. מעדכן את conversation."""
     for _ in range(MAX_TOOL_ROUNDS):
         response = client.models.generate_content(
@@ -151,7 +160,7 @@ def _run_tool_loop(conversation: List[types.Content]) -> str:
 
         response_parts = [
             types.Part.from_function_response(
-                name=call.name, response={"result": run_tool(call.name, call.args or {})}
+                name=call.name, response={"result": run_tool(call.name, call.args or {}, session_id)}
             )
             for call in calls
         ]
@@ -160,7 +169,7 @@ def _run_tool_loop(conversation: List[types.Content]) -> str:
     return "הבקשה דרשה יותר מדי פעולות. נסה לפרק אותה לבקשות קטנות יותר."
 
 
-def run_tool(name: str, args: dict):
+def run_tool(name: str, args: dict, session_id: str = None):
     """מריץ כלי לפי שם. מחזיר את התוצאה, או הודעת שגיאה שהמודל יכול להבין."""
     function = TOOLS.get(name)
     if function is None:
@@ -173,6 +182,8 @@ def run_tool(name: str, args: dict):
     except Exception as e:
         print(f"[tool] {name} failed: {e!r}")
         return f"Error while running {name}: {e}"
+
+    record_action(name, clean_args, result, session_id)
 
     # התוצאה חייבת להיות ניתנת להמרה ל-JSON
     try:
