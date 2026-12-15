@@ -24,6 +24,7 @@ from app.tools.arbox_tools import get_crossfit_schedule, book_crossfit_class
 from app.tools.shopping_tool import add_to_shopping_list, get_pending_shopping_items
 from app.tools.web_tool import search_web, read_url
 from app.tools.notes_tool import save_note, list_notes, delete_note
+from app.tools.food_tool import log_food, list_food, delete_food_entry
 
 TOOL_FUNCTIONS: List[Callable] = [
     create_calendar_event,
@@ -39,6 +40,9 @@ TOOL_FUNCTIONS: List[Callable] = [
     save_note,
     list_notes,
     delete_note,
+    log_food,
+    list_food,
+    delete_food_entry,
 ]
 TOOLS: Dict[str, Callable] = {f.__name__: f for f in TOOL_FUNCTIONS}
 
@@ -72,6 +76,14 @@ SYSTEM_PROMPT = (
     "(for example 'נגמר החלב', 'צריך לקנות ביצים ולחם'), use 'add_to_shopping_list' with the items "
     "separated by commas, each as a short item name in the user's language. Confirm briefly. "
     "Use 'get_pending_shopping_items' only to show items that were not yet moved to the iPhone. "
+
+    "FOOD LOG: When the user says what they ate or drank (for example 'אכלתי חביתה', 'שתיתי קפה', "
+    "or a photo of a plate or meal), use 'log_food' with a short list of the items and a rough calorie estimate. "
+    "If they mention when they ate, pass the time. Reply briefly, e.g. '✅ נרשם: חביתה, סלט (09:15)'. "
+    "Food goes ONLY to the food log, never to notes or the shopping list. "
+    "Use 'list_food' for questions like 'מה אכלתי היום?' and 'delete_food_entry' to remove a wrong entry. "
+    "Keep a neutral tone about food: no judgments or diet advice unless the user asks. "
+    "If it is unclear whether something is a meal, a note or a shopping item, ask. "
 
     "When the user asks to write down, save or remember a note, idea or piece of information "
     "(for example 'תרשום פתק', 'תשמור לי', 'פתק:'), use 'save_note' with the text as the user said it "

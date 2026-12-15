@@ -227,3 +227,22 @@ def notes_claim():
         raise HTTPException(status_code=500, detail="Database error")
     print(f"[notes] sent {len(notes)} notes to the iPhone")
     return {"notes": notes, "count": len(notes)}
+
+
+# ---------- יומן אוכל ----------
+
+@app.post("/api/food/export", dependencies=[Depends(require_api_key)])
+def food_export():
+    """
+    קיצור הדרך באייפון קורא לנתיב הזה כל ערב ב-22:00.
+    מחזיר את הימים שעוד לא יוצאו: לכל יום את שם הפתק השבועי, טקסט להוספה לפתק קיים,
+    וטקסט לפתק חדש (אם עוד אין פתק לשבוע הזה).
+    """
+    from app.tools.food_tool import export_pending_days
+    try:
+        days = export_pending_days()
+    except Exception as e:
+        print(f"[food] export failed: {e}")
+        raise HTTPException(status_code=500, detail="Database error")
+    print(f"[food] exported {len(days)} days to the iPhone")
+    return {"days": days, "count": len(days)}
