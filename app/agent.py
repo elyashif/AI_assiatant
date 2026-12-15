@@ -23,6 +23,7 @@ from app.tools.gmail_tool import send_email
 from app.tools.arbox_tools import get_crossfit_schedule, book_crossfit_class
 from app.tools.shopping_tool import add_to_shopping_list, get_pending_shopping_items
 from app.tools.web_tool import search_web, read_url
+from app.tools.notes_tool import save_note, list_notes, delete_note
 
 TOOL_FUNCTIONS: List[Callable] = [
     create_calendar_event,
@@ -35,6 +36,9 @@ TOOL_FUNCTIONS: List[Callable] = [
     get_pending_shopping_items,
     search_web,
     read_url,
+    save_note,
+    list_notes,
+    delete_note,
 ]
 TOOLS: Dict[str, Callable] = {f.__name__: f for f in TOOL_FUNCTIONS}
 
@@ -68,6 +72,12 @@ SYSTEM_PROMPT = (
     "(for example 'נגמר החלב', 'צריך לקנות ביצים ולחם'), use 'add_to_shopping_list' with the items "
     "separated by commas, each as a short item name in the user's language. Confirm briefly. "
     "Use 'get_pending_shopping_items' only to show items that were not yet moved to the iPhone. "
+
+    "When the user asks to write down, save or remember a note, idea or piece of information "
+    "(for example 'תרשום פתק', 'תשמור לי', 'פתק:'), use 'save_note' with the text as the user said it "
+    "and a short title. Notes are not shopping items and not calendar events. "
+    "Use 'list_notes' to show or search saved notes, and 'delete_note' (with the id from list_notes) "
+    "only when the user explicitly asks to delete a specific note. "
 
     "Use 'search_web' for questions that need current or local information (opening hours, weather, news, "
     "prices, addresses, facts you are not sure about). Use 'read_url' when the user sends a link, "

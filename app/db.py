@@ -33,6 +33,17 @@ TABLES = [
         updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     )
     """,
+    # פתקים, שמועברים לאפליקציית Notes באייפון
+    """
+    CREATE TABLE IF NOT EXISTS notes (
+        id          SERIAL PRIMARY KEY,
+        title       TEXT NOT NULL,
+        body        TEXT NOT NULL,
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        synced_at   TIMESTAMPTZ,
+        deleted     BOOLEAN NOT NULL DEFAULT FALSE
+    )
+    """,
     # יומן הפעולות שהבוט ביצע בפועל
     """
     CREATE TABLE IF NOT EXISTS bot_actions (
