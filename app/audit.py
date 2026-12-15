@@ -11,7 +11,7 @@ from app.config import TIMEZONE
 
 # כלים שמשנים משהו בעולם. כלים שרק קוראים מידע לא נרשמים.
 ACTION_TOOLS = {"create_calendar_event", "send_email", "add_to_shopping_list", "book_crossfit_class",
-                "save_note", "delete_note"}
+                "save_note", "delete_note", "log_food", "delete_food_entry"}
 
 _local_log = []
 
