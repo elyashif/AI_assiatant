@@ -209,3 +209,21 @@ def shopping_claim():
         raise HTTPException(status_code=500, detail="Database error")
     print(f"[shopping] sent {len(items)} items to the iPhone")
     return {"items": items, "count": len(items)}
+
+
+# ---------- פתקים ----------
+
+@app.post("/api/notes/claim", dependencies=[Depends(require_api_key)])
+def notes_claim():
+    """
+    קיצור הדרך באייפון קורא לנתיב הזה (למשל כשפותחים את Notes).
+    מחזיר את הפתקים הממתינים, כל אחד כטקסט אחד שהשורה הראשונה שלו היא הכותרת.
+    """
+    from app.tools.notes_tool import claim_pending_notes
+    try:
+        notes = claim_pending_notes()
+    except Exception as e:
+        print(f"[notes] claim failed: {e}")
+        raise HTTPException(status_code=500, detail="Database error")
+    print(f"[notes] sent {len(notes)} notes to the iPhone")
+    return {"notes": notes, "count": len(notes)}

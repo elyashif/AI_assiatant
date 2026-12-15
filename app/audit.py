@@ -10,7 +10,8 @@ from app import db
 from app.config import TIMEZONE
 
 # כלים שמשנים משהו בעולם. כלים שרק קוראים מידע לא נרשמים.
-ACTION_TOOLS = {"create_calendar_event", "send_email", "add_to_shopping_list", "book_crossfit_class"}
+ACTION_TOOLS = {"create_calendar_event", "send_email", "add_to_shopping_list", "book_crossfit_class",
+                "save_note", "delete_note"}
 
 _local_log = []
 
