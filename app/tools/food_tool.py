@@ -1,6 +1,6 @@
 """
 יומן אוכל: הבוט רושם מה אכלת, וכל ערב ב-22:00 קיצור דרך באייפון מוסיף את היום
-לפתק שבועי באפליקציית Notes ("יומן אוכל | 13–19.12.2026").
+לסוף הפתק "יומן אוכל" באפליקציית Notes, עם כותרת בתחילת כל שבוע.
 """
 from datetime import datetime, timedelta
 from typing import Optional
@@ -104,17 +104,28 @@ def delete_food_entry(entry_id: int) -> str:
 
 # ---------- ייצוא לפתק השבועי ----------
 
-def week_title(day) -> str:
-    """'יומן אוכל | 13–19.12.2026' לשבוע (ראשון עד שבת) שהיום נמצא בו."""
-    sunday = day - timedelta(days=(day.weekday() + 1) % 7)
+def week_start(day):
+    """יום ראשון של השבוע (ראשון עד שבת) שהיום נמצא בו."""
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
+def week_span(day) -> str:
+    """'20–26.12.2026' לשבוע שהיום נמצא בו."""
+    sunday = week_start(day)
     saturday = sunday + timedelta(days=6)
     if sunday.month == saturday.month:
-        span = f"{sunday.day}–{saturday.day}.{saturday.month}.{saturday.year}"
-    elif sunday.year == saturday.year:
-        span = f"{sunday.day}.{sunday.month}–{saturday.day}.{saturday.month}.{saturday.year}"
-    else:
-        span = f"{sunday.day}.{sunday.month}.{sunday.year}–{saturday.day}.{saturday.month}.{saturday.year}"
-    return f"יומן אוכל | {span}"
+        return f"{sunday.day}–{saturday.day}.{saturday.month}.{saturday.year}"
+    if sunday.year == saturday.year:
+        return f"{sunday.day}.{sunday.month}–{saturday.day}.{saturday.month}.{saturday.year}"
+    return f"{sunday.day}.{sunday.month}.{sunday.year}–{saturday.day}.{saturday.month}.{saturday.year}"
+
+
+def week_title(day) -> str:
+    return f"יומן אוכל | {week_span(day)}"
+
+
+def week_header(day) -> str:
+    return f"━━ שבוע {week_span(day)} ━━"
 
 
 def day_section(day, entries) -> str:
@@ -127,14 +138,33 @@ def day_section(day, entries) -> str:
     return "\n".join(lines)
 
 
+def _week_already_exported(conn, day) -> bool:
+    """האם כבר יוצא לפתק יום כלשהו מהשבוע הזה (ואז כותרת השבוע כבר קיימת בפתק)."""
+    sunday = week_start(day)
+    start = datetime(sunday.year, sunday.month, sunday.day, tzinfo=TIMEZONE)
+    row = conn.execute(
+        "SELECT 1 FROM food_log WHERE deleted = FALSE AND exported_at IS NOT NULL "
+        "AND eaten_at >= %s AND eaten_at < %s LIMIT 1",
+        (start, start + timedelta(days=7)),
+    ).fetchone()
+    return row is not None
+
+
 def export_pending_days() -> list:
     """
-    מחזיר את כל הימים שעוד לא יוצאו לאייפון, כל יום כקטע טקסט עם שם הפתק השבועי שלו,
-    ומסמן אותם כמיוצאים. נקרא על ידי קיצור הדרך ב-22:00.
+    מחזיר את כל הימים שעוד לא יוצאו לאייפון, ומסמן אותם כמיוצאים.
+    נקרא על ידי קיצור הדרך ב-22:00, שמוסיף כל יום לסוף הפתק הקבוע "יומן אוכל".
+    ביום הראשון שמיוצא מכל שבוע, מתווספת לפניו כותרת שבוע.
     """
     now = datetime.now(TIMEZONE)
     with get_connection() as conn:
         entries = _entries(conn, "exported_at IS NULL AND eaten_at <= %s", [now])
+        by_day = {}
+        for entry in entries:
+            by_day.setdefault(entry[1].date(), []).append(entry)
+        # בודקים לפני הסימון, אילו שבועות כבר התחילו בפתק
+        weeks_started = {week_start(day) for day in by_day if _week_already_exported(conn, day)}
+
         if entries:
             with conn.cursor() as cur:
                 cur.executemany(
@@ -142,20 +172,16 @@ def export_pending_days() -> list:
                 )
             conn.commit()
 
-    by_day = {}
-    for entry in entries:
-        by_day.setdefault(entry[1].date(), []).append(entry)
-
     days = []
     for day in sorted(by_day):
-        title = week_title(day)
         section = day_section(day, by_day[day])
+        if week_start(day) not in weeks_started:
+            section = f"{week_header(day)}\n\n{section}"
+            weeks_started.add(week_start(day))
         days.append({
-            "note_title": title,
-            # להוספה לפתק קיים (שורה ריקה מפרידה בין ימים)
+            # להוספה לסוף הפתק "יומן אוכל" (שורה ריקה מפרידה בין ימים)
             "text": "\n" + section,
-            # לפתק חדש: השורה הראשונה היא הכותרת
-            "new_note_text": f"{title}\n\n{section}",
+            "note_title": week_title(day),
+            "new_note_text": f"{week_title(day)}\n\n{section}",
         })
     return days
-
