@@ -44,6 +44,18 @@ TABLES = [
         deleted     BOOLEAN NOT NULL DEFAULT FALSE
     )
     """,
+    # יומן אוכל, שמיוצא כל ערב לפתק שבועי באייפון
+    """
+    CREATE TABLE IF NOT EXISTS food_log (
+        id                  SERIAL PRIMARY KEY,
+        eaten_at            TIMESTAMPTZ NOT NULL,
+        items               TEXT NOT NULL,
+        estimated_calories  INTEGER,
+        created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+        exported_at         TIMESTAMPTZ,
+        deleted             BOOLEAN NOT NULL DEFAULT FALSE
+    )
+    """,
     # יומן הפעולות שהבוט ביצע בפועל
     """
     CREATE TABLE IF NOT EXISTS bot_actions (
